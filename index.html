@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sudoku</title>
+<meta name="claude:search" content="A mobile-first Sudoku game with no ads. Easy, Medium, Hard and Expert are graded by the solving techniques each puzzle needs, from singles to X-Wings and chains. Fill the 9×9 grid with a big number pad, pencil in notes, undo, erase and get hints that name the technique. White puzzle board on a bold cobalt ground; progress is saved in the browser, and it installs to the home screen and works offline.">
+<meta name="theme-color" content="#2443d6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a1238" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sudoku">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Outfit;font-style:normal;font-weight:400 700;font-display:swap;src:url(fonts/outfit.woff2) format("woff2")}
+:root{color-scheme:light dark;
+--bg:light-dark(#2443d6,#0a1238);--on:#fff;--soft:light-dark(rgba(255,255,255,.14),rgba(255,255,255,.08));
+--line:light-dark(#9aa6d8,#34407a);--box:light-dark(#101633,#7d8cd6);
+--cell:light-dark(#fff,#121a3d);--given:light-dark(#101633,#eef1ff);--user:light-dark(#2443d6,#8fb0ff);
+--peer:light-dark(#eaeeff,#18224e);--same:light-dark(#c8d2ff,#2b3a80);--sel:light-dark(#ffd84a,#f2c53d);--selink:#101633;
+--bad:light-dark(#d62828,#ff6b6b);--badbg:light-dark(#ffe1e1,#4a1b2a);--note:light-dark(#5a6390,#9aa6d8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--on);font:16px/1.4 Outfit,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+main{height:100%;max-width:540px;margin:0 auto;display:flex;flex-direction:column;gap:clamp(8px,1.8vh,16px);
+ padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:12px}
+h1{font-size:clamp(28px,7vw,40px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02em}
+.meta{display:grid;margin-left:auto;font-size:15px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;line-height:1.3}
+.meta b{font-weight:600}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:12px;min-height:44px}
+button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+#newb{background:var(--on);color:#101633;font-weight:600;padding:0 16px;flex:none}
+.wrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+#board{width:min(100%,calc(100dvh - 330px));min-width:min(100%,260px);aspect-ratio:1;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:3px;
+ background:var(--box);border:3px solid var(--box);border-radius:10px;overflow:hidden;container-type:inline-size;box-shadow:0 18px 40px rgba(0,0,30,.35)}
+.bx{display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:1px;background:var(--line)}
+.c{background:var(--cell);display:grid;place-items:center;font-size:22px;font-size:7cqi;font-weight:500;color:var(--user);position:relative;cursor:pointer}
+.c.g{color:var(--given);font-weight:600}
+.c.p{background:var(--peer)}.c.s{background:var(--same)}
+.c.x{color:var(--bad);background:var(--badbg)}
+.c.on{background:var(--sel);color:var(--selink)}
+.c.on.x{color:var(--bad)}
+.c.pop{animation:pop .28s ease-out}
+@keyframes pop{50%{transform:scale(1.18)}}
+.n{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);font-size:9px;font-size:2.7cqi;color:var(--note);font-weight:500;line-height:1}
+.n i{display:grid;place-items:center;font-style:normal}
+.n i.h{color:var(--user);font-weight:700}
+.c.on .n{color:var(--selink)}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tools button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;font-weight:500;padding:6px 0}
+.tools svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#notes[aria-pressed=true]{background:var(--on);color:#101633}
+#pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
+#pad button{background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0 6px;min-height:clamp(52px,8vh,68px)}
+#pad b{font-size:clamp(24px,6.6vw,32px);font-weight:600;line-height:1}
+#pad small{font-size:13px;opacity:.75;line-height:1.2}
+#pad button:active{background:var(--on);color:#101633}
+#pad button.done{opacity:.28}
+.sheet{position:fixed;inset:0;background:rgba(5,10,35,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.open{display:flex}
+.card{background:var(--cell);color:var(--given);width:min(540px,100%);border-radius:20px 20px 0 0;padding:22px max(20px,env(safe-area-inset-left)) max(22px,env(safe-area-inset-bottom));display:grid;gap:10px}
+.card h2{margin:0 0 4px;font-size:26px;line-height:1.1}
+.card p{margin:0 0 6px;color:var(--note)}
+.card button{background:var(--peer);font-weight:600;font-size:17px;text-align:left;padding:0 18px;min-height:52px;display:flex;justify-content:space-between;align-items:center}
+.card button span{font-weight:400;color:var(--note);font-size:15px}
+.card button.pri{background:var(--bg);color:#fff}
+.card button.pri span{color:#fff;opacity:.8}
+.card .ghost{background:none;justify-content:center;color:var(--note)}
+#toast{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translate(-50%,-140%);width:min(calc(100% - 32px),508px);background:var(--cell);color:var(--given);
+ padding:12px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,30,.35);font-size:15px;line-height:1.35;transition:transform .25s ease;z-index:4}
+#toast.show{transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+@media (prefers-reduced-motion:reduce){.c.pop{animation:none}}
+@media (min-height:820px){#board{width:min(100%,calc(100dvh - 360px))}}
+</style>
+</head>
+<body>
+<main>
+ <header>
+  <h1>Sudoku</h1>
+  <div class="meta"><span><span id="lvl">Medium</span> · <b id="time">0:00</b></span><span>Mistakes <b id="mis">0</b></span></div>
+  <button id="newb">New</button>
+ </header>
+ <div class="wrap"><div id="board" role="grid" aria-label="Sudoku board"></div></div>
+ <div class="tools">
+  <button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Undo</button>
+  <button id="erase" aria-label="Erase"><svg viewBox="0 0 24 24"><path d="m7 21-4-4 11-11 7 7-8 8z"/><path d="M7 21h14"/><path d="m9 11 6 6"/></svg>Erase</button>
+  <button id="notes" aria-pressed="false" aria-label="Notes"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>Notes</button>
+  <button id="hint" aria-label="Hint"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>Hint</button>
+ </div>
+ <div id="pad"></div>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div class="sheet" id="menu"><div class="card">
+ <h2>New game</h2>
+ <p>Levels are set by the hardest technique the puzzle needs, not by clue count. Your current game will be replaced.</p>
+ <button data-d="easy">Easy <span>singles only</span></button>
+ <button data-d="medium">Medium <span>pairs, locked candidates</span></button>
+ <button data-d="hard">Hard <span>triples, X-Wing, Y-Wing</span></button>
+ <button data-d="expert">Expert <span>chains, Swordfish</span></button>
+ <button id="restart">Restart this puzzle</button>
+ <button class="ghost" id="close">Cancel</button>
+</div></div>
+
+<div class="sheet" id="win"><div class="card">
+ <h2>Solved</h2>
+ <p id="winmsg"></p>
+ <button class="pri" data-d="same">Play again <span id="winlvl"></span></button>
+ <button class="ghost" id="wclose">Look at the board</button>
+</div></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const R = i => i / 9 | 0, C = i => i % 9, B = i => (R(i) / 3 | 0) * 3 + (C(i) / 3 | 0);
+const PEERS = [...Array(81)].map((_, i) => [...Array(81).keys()].filter(j => j !== i && (R(j) === R(i) || C(j) === C(i) || B(j) === B(i))));
+const NAME = {easy: 'Easy', medium: 'Medium', hard: 'Hard', expert: 'Expert'};
+const TIER = {easy: 1, medium: 2, hard: 3, expert: 4};
+const KEY = 'sudoku.v1';
+
+function Logic() {
+  const R = i => i / 9 | 0, C = i => i % 9, B = i => (R(i) / 3 | 0) * 3 + (C(i) / 3 | 0);
+  const ALL = [...Array(81).keys()];
+  const PEERS = ALL.map(i => ALL.filter(j => j !== i && (R(j) === R(i) || C(j) === C(i) || B(j) === B(i))));
+  const ROWS = [...Array(9)].map((_, k) => ALL.filter(i => R(i) === k));
+  const COLS = [...Array(9)].map((_, k) => ALL.filter(i => C(i) === k));
+  const BOXES = [...Array(9)].map((_, k) => ALL.filter(i => B(i) === k));
+  const UNITS = [...ROWS, ...COLS, ...BOXES];
+  const sees = (a, b) => a !== b && (R(a) === R(b) || C(a) === C(b) || B(a) === B(b));
+  const pc = m => { let c = 0; while (m) { m &= m - 1; c++; } return c; };
+  const digits = m => { const o = []; for (let d = 1; d <= 9; d++) if (m >> d & 1) o.push(d); return o; };
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function* combos(arr, n, start = 0, acc = []) {
+    if (acc.length === n) { yield acc; return; }
+    for (let k = start; k <= arr.length - (n - acc.length); k++) yield* combos(arr, n, k + 1, [...acc, arr[k]]);
+  }
+
+  // ---- brute force: count solutions up to `limit` (used for uniqueness + building full grids)
+  function solve(g, limit, rand) {
+    const rows = Array(9).fill(0), cols = Array(9).fill(0), boxes = Array(9).fill(0);
+    for (let i = 0; i < 81; i++) if (g[i]) {
+      const b = 1 << g[i];
+      if ((rows[R(i)] | cols[C(i)] | boxes[B(i)]) & b) return 0;
+      rows[R(i)] |= b; cols[C(i)] |= b; boxes[B(i)] |= b;
+    }
+    let count = 0;
+    const rec = () => {
+      let best = -1, bm = 0, bc = 10;
+      for (let i = 0; i < 81; i++) if (!g[i]) {
+        const m = ~(rows[R(i)] | cols[C(i)] | boxes[B(i)]) & 0x3FE, c = pc(m);
+        if (c < bc) { bc = c; best = i; bm = m; if (c < 2) break; }
+      }
+      if (best < 0) return ++count >= limit;
+      if (!bc) return false;
+      const ds = digits(bm);
+      if (rand) shuffle(ds);
+      const r = R(best), c = C(best), x = B(best);
+      for (const d of ds) {
+        const b = 1 << d;
+        g[best] = d; rows[r] |= b; cols[c] |= b; boxes[x] |= b;
+        if (rec()) return true;
+        rows[r] &= ~b; cols[c] &= ~b; boxes[x] &= ~b;
+      }
+      g[best] = 0;
+      return false;
+    };
+    rec();
+    return count;
+  }
+
+  // ---- human-style solver. Each technique mutates (v, c) and returns true if it made progress.
+  // v: values (0 = empty), c: candidate bitmask per cell (bit d set = d possible).
+  function place(v, c, i, d) { v[i] = d; c[i] = 0; for (const j of PEERS[i]) c[j] &= ~(1 << d); }
+  function elim(c, cells, mask) { let ch = false; for (const j of cells) if (c[j] & mask) { c[j] &= ~mask; ch = true; } return ch; }
+
+  function nakedSingle(v, c) {
+    for (let i = 0; i < 81; i++) if (!v[i] && pc(c[i]) === 1) { place(v, c, i, digits(c[i])[0]); return true; }
+    return false;
+  }
+  function hiddenSingle(v, c) {
+    for (const u of UNITS) for (let d = 1; d <= 9; d++) {
+      const at = u.filter(i => c[i] >> d & 1);
+      if (at.length === 1 && !u.some(i => v[i] === d)) { place(v, c, at[0], d); return true; }
+    }
+    return false;
+  }
+  // Pointing (box -> line) and claiming (line -> box)
+  function locked(v, c) {
+    for (const bx of BOXES) for (let d = 1; d <= 9; d++) {
+      const at = bx.filter(i => c[i] >> d & 1);
+      if (at.length < 2) continue;
+      for (const [LINES, f] of [[ROWS, R], [COLS, C]]) if (at.every(i => f(i) === f(at[0])))
+        if (elim(c, LINES[f(at[0])].filter(i => !bx.includes(i)), 1 << d)) return true;
+    }
+    for (const line of [...ROWS, ...COLS]) for (let d = 1; d <= 9; d++) {
+      const at = line.filter(i => c[i] >> d & 1);
+      if (at.length < 2 || !at.every(i => B(i) === B(at[0]))) continue;
+      if (elim(c, BOXES[B(at[0])].filter(i => !line.includes(i)), 1 << d)) return true;
+    }
+    return false;
+  }
+  const nakedSubset = n => (v, c) => {
+    for (const u of UNITS) {
+      const open = u.filter(i => !v[i] && pc(c[i]) >= 2 && pc(c[i]) <= n);
+      for (const set of combos(open, n)) {
+        const m = set.reduce((a, i) => a | c[i], 0);
+        if (pc(m) === n && elim(c, u.filter(i => !v[i] && !set.includes(i)), m)) return true;
+      }
+    }
+    return false;
+  };
+  const hiddenSubset = n => (v, c) => {
+    for (const u of UNITS) {
+      const ds = [1,2,3,4,5,6,7,8,9].filter(d => !u.some(i => v[i] === d));
+      const pos = d => u.filter(i => c[i] >> d & 1);
+      const cand = ds.filter(d => { const k = pos(d).length; return k >= 2 && k <= n; });
+      for (const set of combos(cand, n)) {
+        const cells = [...new Set(set.flatMap(pos))];
+        if (cells.length !== n) continue;
+        const keep = set.reduce((a, d) => a | 1 << d, 0);
+        let ch = false;
+        for (const i of cells) if (c[i] & ~keep) { c[i] &= keep; ch = true; }
+        if (ch) return true;
+      }
+    }
+    return false;
+  };
+  // X-Wing (n=2), Swordfish (n=3): n base lines whose candidates for d lie in exactly n cover lines
+  const fish = n => (v, c) => {
+    for (let d = 1; d <= 9; d++) for (const [BASE, cover, COVER] of [[ROWS, C, COLS], [COLS, R, ROWS]]) {
+      const lines = BASE.map(l => l.filter(i => c[i] >> d & 1)).filter(a => a.length >= 2 && a.length <= n);
+      for (const set of combos(lines, n)) {
+        const cov = [...new Set(set.flat().map(cover))];
+        if (cov.length !== n) continue;
+        const inBase = new Set(set.flat());
+        const base = new Set(set.map(a => a[0]).map(i => cover === C ? R(i) : C(i)));
+        const targets = cov.flatMap(k => COVER[k]).filter(i => !inBase.has(i) && !base.has(cover === C ? R(i) : C(i)));
+        if (elim(c, targets, 1 << d)) return true;
+      }
+    }
+    return false;
+  };
+  // Y-Wing: pivot {a,b}, pincers {a,z} and {b,z} seen by pivot -> remove z from cells seeing both pincers
+  // XYZ-Wing: pivot {a,b,z}, same pincers -> remove z from cells seeing pivot and both pincers
+  const wing = xyz => (v, c) => {
+    for (let p = 0; p < 81; p++) {
+      if (v[p] || pc(c[p]) !== (xyz ? 3 : 2)) continue;
+      const pin = PEERS[p].filter(i => !v[i] && pc(c[i]) === 2 && pc(c[i] & c[p]) === (xyz ? 2 : 1));
+      for (const [x, y] of combos(pin, 2)) {
+        if (c[x] === c[y]) continue;
+        const z = c[x] & c[y];
+        if (pc(z) !== 1) continue;
+        if (xyz ? !(c[p] & z) || ((c[x] | c[y]) & ~c[p]) : (z & c[p]) || pc((c[x] | c[y]) & c[p]) !== 2) continue;
+        const targets = ALL.filter(i => !v[i] && i !== x && i !== y && i !== p && sees(i, x) && sees(i, y) && (!xyz || sees(i, p)));
+        if (elim(c, targets, z)) return true;
+      }
+    }
+    return false;
+  };
+
+  // Alternating inference chains. Nodes are (cell, digit) candidates.
+  // Strong link A=B: "A false => B true" (only two places for d in a unit, or a cell with two candidates).
+  // Weak link A-B:   "A true => B false"  (same digit in cells that see each other, or two digits in one cell).
+  // A walk S=..-..=E starting and ending with strong links proves "S or E is true", whatever happens in between.
+  function aic(v, c) {
+    const strong = (i, d) => {
+      const out = [];
+      for (const u of [ROWS[R(i)], COLS[C(i)], BOXES[B(i)]]) {
+        const at = u.filter(j => c[j] >> d & 1);
+        if (at.length === 2) out.push([at[0] === i ? at[1] : at[0], d]);
+      }
+      if (pc(c[i]) === 2) out.push([i, digits(c[i] & ~(1 << d))[0]]);
+      return out;
+    };
+    const weak = (i, d) => [...PEERS[i].filter(j => c[j] >> d & 1).map(j => [j, d]), ...digits(c[i] & ~(1 << d)).map(e => [i, e])];
+    // Try one conclusion "(a,x) or (b,y)"; returns true if it removed anything.
+    const conclude = (a, x, b, y) => {
+      if (a === b && x === y) { if (c[a] !== 1 << x) { c[a] = 1 << x; return true; } return false; }
+      if (a === b) { const k = (1 << x) | (1 << y); if (c[a] & ~k) { c[a] &= k; return true; } return false; }
+      if (x === y) return elim(c, ALL.filter(i => !v[i] && i !== a && i !== b && sees(i, a) && sees(i, b)), 1 << x);
+      if (!sees(a, b)) return false;
+      let ch = false;
+      if (c[b] >> x & 1) { c[b] &= ~(1 << x); ch = true; }
+      if (c[a] >> y & 1) { c[a] &= ~(1 << y); ch = true; }
+      return ch;
+    };
+    for (let a = 0; a < 81; a++) if (!v[a]) for (const x of digits(c[a])) {
+      // BFS over (node, next link type). 1 = next link must be strong.
+      const seen = new Set([a * 20 + x * 2 + 1]);
+      let q = [[a, x, 1]];
+      while (q.length) {
+        const nq = [];
+        for (const [i, d, s] of q) for (const [j, e] of (s ? strong(i, d) : weak(i, d))) {
+          if (s && !(j === a && e === x) && conclude(a, x, j, e)) return true;
+          const k = j * 20 + e * 2 + (s ? 0 : 1);
+          if (!seen.has(k)) { seen.add(k); nq.push([j, e, s ? 0 : 1]); }
+        }
+        q = nq;
+      }
+    }
+    return false;
+  }
+
+  // Ordered easiest first; the grader always restarts from the top so it uses the cheapest step available.
+  const TECH = [
+    ['Naked single', 1, nakedSingle], ['Hidden single', 1, hiddenSingle],
+    ['Locked candidates', 2, locked], ['Naked pair', 2, nakedSubset(2)], ['Hidden pair', 2, hiddenSubset(2)],
+    ['Naked triple', 3, nakedSubset(3)], ['Hidden triple', 3, hiddenSubset(3)], ['X-Wing', 3, fish(2)], ['Y-Wing', 3, wing(false)],
+    ['Swordfish', 4, fish(3)], ['XYZ-Wing', 4, wing(true)], ['Naked quad', 4, nakedSubset(4)], ['Hidden quad', 4, hiddenSubset(4)],
+    ['Chain', 4, aic],
+  ];
+
+  // Tier 1..4 of the hardest technique needed. Techniques above `cap` are skipped; getting stuck returns cap + 1.
+  function grade(p, check, cap = 4) {
+    const v = p.slice(), c = Array(81).fill(0x3FE);
+    for (let i = 0; i < 81; i++) if (v[i]) { const d = v[i]; v[i] = 0; place(v, c, i, d); }
+    const tech = TECH.filter(t => t[1] <= cap);
+    let tier = 1; const used = {};
+    while (v.includes(0)) {
+      const t = tech.find(([, , f]) => f(v, c));
+      if (!t) return {tier: cap + 1, used};
+      tier = Math.max(tier, t[1]); used[t[0]] = (used[t[0]] || 0) + 1;
+      if (check) check(v, c, t[0]);
+    }
+    return {tier, used};
+  }
+
+  const FLOOR = [0, 36, 28, 24, 20]; // minimum clues per tier, so Easy stays relaxed
+
+  // Remove clues while the puzzle stays unique and solvable with techniques up to `tier`; accept once it needs `tier`.
+  function generate(tier, budgetMs = 6000) {
+    const t0 = Date.now();
+    let best = null, tries = 0;
+    while (true) {
+      tries++;
+      const sol = Array(81).fill(0); solve(sol, 1, true);
+      const p = sol.slice(); let clues = 81;
+      for (const i of shuffle(ALL.slice())) {
+        if (clues <= FLOOR[tier]) break;
+        const v = p[i]; p[i] = 0;
+        if (solve(p.slice(), 2) !== 1 || grade(p, null, tier).tier > tier) p[i] = v; else clues--;
+      }
+      const g = grade(p, null, tier);
+      if (g.tier === tier) return {p, sol, tier, used: g.used, tries};
+      if (!best || g.tier > best.tier) best = {p, sol, tier: g.tier, used: g.used, tries};
+      if (Date.now() - t0 > budgetMs) return best; // fall back to the hardest we found
+    }
+  }
+
+  // Next step for a player: start from the givens plus their correct entries and find the easiest single.
+  // If none exists yet, apply harder eliminations until one appears and report which were needed.
+  const UNAME = k => k < 9 ? `row ${k + 1}` : k < 18 ? `column ${k - 8}` : `box ${k - 17}`;
+  function nextHint(vals) {
+    const v = Array(81).fill(0), c = Array(81).fill(0x3FE);
+    for (let i = 0; i < 81; i++) if (vals[i]) place(v, c, i, vals[i]);
+    const via = [];
+    for (let guard = 0; guard < 200; guard++) {
+      for (let i = 0; i < 81; i++) if (!v[i] && pc(c[i]) === 1) return {i, d: digits(c[i])[0], why: `Naked single: ${digits(c[i])[0]} is the only candidate left in this cell`, via};
+      for (let k = 0; k < 27; k++) for (let d = 1; d <= 9; d++) {
+        const at = UNITS[k].filter(i => c[i] >> d & 1);
+        if (at.length === 1 && !UNITS[k].some(i => v[i] === d)) return {i: at[0], d, why: `Hidden single: this is the only place for ${d} in ${UNAME(k)}`, via};
+      }
+      const t = TECH.slice(2).find(([, , f]) => f(v, c));
+      if (!t) return null;
+      if (!via.includes(t[0])) via.push(t[0]);
+    }
+    return null;
+  }
+
+  return {solve, grade, generate, nextHint, TECH};
+}
+
+const L = Logic();
+// Generate off the main thread: the Logic source is stringified into a blob worker. Falls back to the main thread.
+let worker = null;
+try { worker = new Worker(URL.createObjectURL(new Blob([`const L = (${Logic})(); onmessage = e => postMessage(L.generate(e.data));`], {type: 'text/javascript'}))); } catch (e) {}
+const gen = tier => new Promise(res => {
+  const local = () => setTimeout(() => res(L.generate(tier)), 20);
+  if (!worker) return local();
+  worker.onmessage = e => res(e.data);
+  worker.onerror = () => { worker = null; local(); };
+  worker.postMessage(tier);
+});
+
+let S; // game state, plain JSON so it can be saved
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+// Build the board once: 9 boxes of 9 cells; cells[i] is indexed row-major.
+const cells = [];
+$('#board').innerHTML = [...Array(9)].map(() => '<div class="bx">' + '<div class="c" role="gridcell"></div>'.repeat(9) + '</div>').join('');
+[...document.querySelectorAll('.bx')].forEach((bx, b) => [...bx.children].forEach((el, k) => {
+  const i = ((b / 3 | 0) * 3 + (k / 3 | 0)) * 9 + (b % 3) * 3 + k % 3;
+  cells[i] = el; el.dataset.i = i;
+}));
+$('#pad').innerHTML = [1,2,3,4,5,6,7,8,9].map(d => `<button data-n="${d}" aria-label="${d}"><b>${d}</b><small></small></button>`).join('');
+const padBtns = [...document.querySelectorAll('#pad button')];
+
+const fmt = t => `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`;
+
+function render(popAt) {
+  const sel = S.sel, sv = sel >= 0 ? S.val[sel] : 0;
+  const left = Array(10).fill(9);
+  for (let i = 0; i < 81; i++) {
+    const v = S.val[i], el = cells[i];
+    if (v && v === S.sol[i]) left[v]--;
+    const peer = sel >= 0 && i !== sel && (R(i) === R(sel) || C(i) === C(sel) || B(i) === B(sel));
+    el.className = 'c' + (S.puz[i] ? ' g' : '') + (v && v !== S.sol[i] ? ' x' : '') +
+      (i === sel ? ' on' : sv && v === sv ? ' s' : peer ? ' p' : '') + (i === popAt ? ' pop' : '');
+    if (v) el.textContent = v;
+    else if (S.notes[i]) el.innerHTML = '<div class="n">' + [1,2,3,4,5,6,7,8,9].map(d => S.notes[i] >> d & 1 ? `<i${d === sv ? ' class="h"' : ''}>${d}</i>` : '<i></i>').join('') + '</div>';
+    else el.textContent = '';
+    el.setAttribute('aria-label', `Row ${R(i) + 1}, column ${C(i) + 1}, ${v || 'empty'}`);
+  }
+  padBtns.forEach((b, k) => { const n = left[k + 1]; b.querySelector('small').textContent = n || ''; b.classList.toggle('done', !n); });
+  $('#notes').setAttribute('aria-pressed', S.noteMode);
+  $('#lvl').textContent = NAME[S.diff];
+  $('#mis').textContent = S.mis;
+  $('#time').textContent = fmt(S.t);
+}
+
+const snap = () => { S.hist.push([S.val.slice(), S.notes.slice()]); if (S.hist.length > 200) S.hist.shift(); };
+
+function input(d) {
+  if (!S || busy) return;
+  const i = S.sel;
+  if (i < 0 || S.done || S.puz[i]) return;
+  if (S.noteMode) {
+    if (S.val[i]) return;
+    snap(); S.notes[i] ^= 1 << d;
+  } else {
+    if (S.val[i] === d) return;
+    snap();
+    S.val[i] = d; S.notes[i] = 0;
+    if (d !== S.sol[i]) S.mis++;
+    else for (const j of PEERS[i]) S.notes[j] &= ~(1 << d); // clear this digit from peers' notes
+  }
+  after(i);
+}
+
+function erase() {
+  if (!S || busy) return;
+  const i = S.sel;
+  if (i < 0 || S.done || S.puz[i] || (!S.val[i] && !S.notes[i])) return;
+  snap(); S.val[i] = 0; S.notes[i] = 0; after();
+}
+
+function undo() {
+  if (!S || busy || S.done || !S.hist.length) return;
+  [S.val, S.notes] = S.hist.pop(); after();
+}
+
+// Hint: ask the logic solver for the easiest next deduction from the givens plus the player's correct digits.
+function hint() {
+  if (!S || busy || S.done) return;
+  const known = S.val.map((v, i) => v === S.sol[i] ? v : 0);
+  let h = L.nextHint(known);
+  if (!h) {
+    const open = [...Array(81).keys()].filter(j => !known[j]);
+    if (!open.length) return;
+    const i = open[Math.random() * open.length | 0];
+    h = {i, d: S.sol[i], why: 'No logical step found from here, so one cell was revealed', via: []};
+  }
+  snap(); S.sel = h.i; S.val[h.i] = h.d; S.notes[h.i] = 0; S.hints++;
+  for (const j of PEERS[h.i]) S.notes[j] &= ~(1 << h.d);
+  toast((h.via.length ? `Needs ${h.via.join(' + ')} first. ` : '') + h.why + '.');
+  after(h.i);
+}
+
+let toastT;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 5000);
+}
+$('#toast').onclick = () => $('#toast').classList.remove('show');
+
+function after(popAt) {
+  if (S.val.every((v, i) => v === S.sol[i])) {
+    S.done = true;
+    $('#winmsg').textContent = `${NAME[S.diff]} in ${fmt(S.t)} · ${S.mis} mistake${S.mis === 1 ? '' : 's'} · ${S.hints} hint${S.hints === 1 ? '' : 's'}`;
+    $('#winlvl').textContent = NAME[S.diff];
+    setTimeout(() => $('#win').classList.add('open'), 450);
+  }
+  render(popAt); save();
+}
+
+let busy = false;
+async function newGame(diff) {
+  if (busy) return;
+  busy = true;
+  $('#menu').classList.remove('open'); $('#win').classList.remove('open');
+  $('#lvl').textContent = 'Generating…';
+  const {p, sol} = await gen(TIER[diff]);
+  S = {diff, puz: p, sol, val: p.slice(), notes: Array(81).fill(0), hist: [], sel: p.indexOf(0), noteMode: S ? S.noteMode : false, t: 0, mis: 0, hints: 0, done: false};
+  busy = false;
+  render(); save();
+}
+
+// Events
+$('#board').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.c'); if (!el || !S) return;
+  S.sel = +el.dataset.i; render();
+});
+$('#pad').addEventListener('click', e => { const b = e.target.closest('button'); if (b) input(+b.dataset.n); });
+$('#undo').onclick = undo;
+$('#erase').onclick = erase;
+$('#hint').onclick = hint;
+$('#notes').onclick = () => { if (!S) return; S.noteMode = !S.noteMode; render(); save(); };
+$('#newb').onclick = () => $('#menu').classList.add('open');
+$('#close').onclick = () => $('#menu').classList.remove('open');
+$('#wclose').onclick = () => $('#win').classList.remove('open');
+$('#restart').onclick = () => {
+  if (!S || busy) return;
+  Object.assign(S, {val: S.puz.slice(), notes: Array(81).fill(0), hist: [], t: 0, mis: 0, hints: 0, done: false});
+  $('#menu').classList.remove('open'); render(); save();
+};
+document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => newGame(b.dataset.d === 'same' ? S.diff : b.dataset.d));
+document.querySelectorAll('.sheet').forEach(s => s.addEventListener('click', e => { if (e.target === s) s.classList.remove('open'); }));
+
+document.addEventListener('keydown', e => {
+  if (!S) return;
+  const k = e.key;
+  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
+  if (k >= '1' && k <= '9') return input(+k);
+  if (k === 'Backspace' || k === 'Delete' || k === '0') return erase();
+  if (k === 'n' || k === 'N') { S.noteMode = !S.noteMode; return render(); }
+  if (k === 'Escape') return document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
+  const mv = {ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1}[k];
+  if (mv) {
+    e.preventDefault();
+    let i = S.sel < 0 ? 0 : S.sel;
+    if ((mv === -1 && C(i) === 0) || (mv === 1 && C(i) === 8)) return;
+    i += mv; if (i < 0 || i > 80) return;
+    S.sel = i; render();
+  }
+});
+
+// Timer only runs while the page is visible and no sheet is open.
+setInterval(() => {
+  if (!S || S.done || document.hidden || document.querySelector('.sheet.open')) return;
+  S.t++; $('#time').textContent = fmt(S.t);
+  if (S.t % 5 === 0) save();
+}, 1000);
+document.addEventListener('visibilitychange', () => { if (S && document.hidden) save(); });
+
+function start(data) {
+  let s = data && data.S;
+  if (!s) try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (s && Array.isArray(s.puz) && s.puz.length === 81) { S = s; render(); }
+  else newGame('medium');
+}
+// Offline support when self-hosted. Service workers need https (or localhost); sandboxed viewers refuse them.
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+window.claude?.hot?.snapshot?.(() => ({S}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
