@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sudoku</title>
 <meta name="claude:search" content="A mobile-first Sudoku game with no ads. Easy, Medium, Hard and Expert are graded by the solving techniques each puzzle needs, from singles to X-Wings and chains. Fill the 9×9 grid with a big number pad, pencil in notes, undo, erase and get hints that name the technique. White puzzle board on a bold cobalt ground; progress is saved in the browser, and it installs to the home screen and works offline.">
-<meta name="theme-color" content="#2443d6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0a1238" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#2443d6">
+<script>try{if(localStorage.getItem('sudoku.theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,13 +17,14 @@
 <link rel="preload" href="fonts/outfit.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:Outfit;font-style:normal;font-weight:400 700;font-display:swap;src:url(fonts/outfit.woff2) format("woff2")}
-:root{color-scheme:light dark;
+:root{color-scheme:light;
 --bg:light-dark(#2443d6,#0a1238);--on:#fff;--soft:light-dark(rgba(255,255,255,.14),rgba(255,255,255,.08));
 --line:light-dark(#9aa6d8,#34407a);--box:light-dark(#101633,#7d8cd6);
 --cell:light-dark(#fff,#121a3d);--given:light-dark(#101633,#eef1ff);--user:light-dark(#2443d6,#8fb0ff);
---peer:light-dark(#eaeeff,#18224e);--same:light-dark(#c8d2ff,#2b3a80);--sel:light-dark(#ffd84a,#f2c53d);--selink:#101633;
+--peer:light-dark(#eef1ff,#18224e);--same:light-dark(#d5ddff,#25336f);--sel:light-dark(#aebdff,#3a4fb8);--ring:light-dark(#2443d6,#a9bfff);
 --bad:light-dark(#d62828,#ff6b6b);--badbg:light-dark(#ffe1e1,#4a1b2a);--note:light-dark(#5a6390,#9aa6d8)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Light by default, whatever the device says; dark only when the player turns it on */
+:root.dark{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--on);font:16px/1.4 Outfit,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
@@ -34,7 +35,8 @@ h1{font-size:clamp(28px,7vw,40px);line-height:1.05;margin:0;font-weight:700;lett
 .meta{display:grid;margin-left:auto;font-size:15px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;line-height:1.3}
 .meta b{font-weight:600}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:12px;min-height:44px}
-button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.card button:focus-visible{outline-color:var(--ring)}
 #newb{background:var(--on);color:#101633;font-weight:600;padding:0 16px;flex:none}
 .wrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
 #board{width:min(100%,calc(100dvh - 330px));min-width:min(100%,260px);aspect-ratio:1;display:grid;grid-template:repeat(3,minmax(0,1fr))/repeat(3,minmax(0,1fr));gap:3px;
@@ -44,14 +46,14 @@ button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
 .c.g{color:var(--given);font-weight:600}
 .c.p{background:var(--peer)}.c.s{background:var(--same)}
 .c.x{color:var(--bad);background:var(--badbg)}
-.c.on{background:var(--sel);color:var(--selink)}
+.c.on{background:var(--sel);box-shadow:inset 0 0 0 2px var(--ring)}
 .c.on.x{color:var(--bad)}
 .c.pop{animation:pop .28s ease-out}
 @keyframes pop{50%{transform:scale(1.18)}}
 .n{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);font-size:9px;font-size:2.7cqi;color:var(--note);font-weight:500;line-height:1}
 .n i{display:grid;place-items:center;font-style:normal}
 .n i.h{color:var(--user);font-weight:700}
-.c.on .n{color:var(--selink)}
+.c.on .n{color:var(--given)}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .tools button{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:13px;font-weight:500;padding:6px 0}
 .tools svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -162,6 +164,7 @@ button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
  <button data-d="hard">Hard <span>triples, X-Wing, Y-Wing</span></button>
  <button data-d="expert">Expert <span>chains, Swordfish</span></button>
  <button id="restart">Restart this puzzle</button>
+ <button id="theme" aria-pressed="false">Dark mode <span id="themeState">Off</span></button>
  <button class="ghost" id="close">Cancel</button>
 </div></div>
 
@@ -571,6 +574,18 @@ $('#hint').onclick = hint;
 $('#notes').onclick = () => { if (!S) return; S.noteMode = !S.noteMode; render(); save(); };
 $('#newb').onclick = () => $('#menu').classList.add('open');
 $('#close').onclick = () => $('#menu').classList.remove('open');
+const themeUI = () => {
+  const dark = document.documentElement.classList.contains('dark');
+  $('#theme').setAttribute('aria-pressed', dark);
+  $('#themeState').textContent = dark ? 'On' : 'Off';
+  document.querySelector('meta[name=theme-color]').content = dark ? '#0a1238' : '#2443d6';
+};
+$('#theme').onclick = () => {
+  const dark = document.documentElement.classList.toggle('dark');
+  try { localStorage.setItem('sudoku.theme', dark ? 'dark' : 'light'); } catch (e) {}
+  themeUI();
+};
+themeUI();
 $('#wclose').onclick = () => $('#win').classList.remove('open');
 $('#restart').onclick = () => {
   if (!S || busy) return;
