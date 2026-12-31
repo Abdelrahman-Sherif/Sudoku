@@ -57,9 +57,8 @@ button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
 .tools svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #notes[aria-pressed=true]{background:var(--on);color:#101633}
 #pad{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:6px}
-#pad button{background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0 6px;min-height:clamp(52px,8vh,68px)}
+#pad button{background:var(--soft);display:flex;align-items:center;justify-content:center;padding:0;min-height:clamp(52px,8vh,64px)}
 #pad b{font-size:clamp(24px,6.6vw,32px);font-weight:600;line-height:1}
-#pad small{font-size:13px;opacity:.75;line-height:1.2}
 #pad button:active{background:var(--on);color:#101633}
 #pad button.done{opacity:.28}
 .sheet{position:fixed;inset:0;background:rgba(5,10,35,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}
@@ -80,46 +79,60 @@ button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.c.pop{animation:none}}
 @media (min-height:820px){#board{width:min(100%,calc(100dvh - 360px))}}
 
-/* Portrait tablets: same column, everything scaled up */
+/* The board fills whatever space the controls leave: .wrap measures it, the board takes the smaller side.
+   (Browsers without container queries keep the calc() widths above.) */
+@supports (container-type:size){
+ .wrap{container-type:size}
+ #board{width:min(100cqw,100cqh);min-width:0}
+}
+
+/* Tablets and landscape: header becomes two rows (title + New, then status), so nothing has to squeeze */
+@media (min-width:700px), (orientation:landscape) and (min-width:640px){
+ header{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t n" "m m";column-gap:12px;row-gap:2px}
+ h1{grid-area:t}
+ #newb{grid-area:n}
+ .meta{grid-area:m;display:flex;flex-wrap:wrap;column-gap:16px;margin:0;text-align:left;justify-content:flex-start}
+}
+
+/* Portrait tablets: one column, wide, bigger controls */
 @media (orientation:portrait) and (min-width:700px){
- main{max-width:min(920px,100%);gap:22px;padding-left:max(28px,env(safe-area-inset-left));padding-right:max(28px,env(safe-area-inset-right))}
- h1{font-size:52px}
- .meta{font-size:19px}
- #newb{font-size:19px;min-height:54px;padding:0 24px}
- #board{width:min(100%,calc(100dvh - 340px));border-width:4px;gap:4px;border-radius:14px}
- .tools button{font-size:16px;min-height:64px}
- .tools svg{width:30px;height:30px}
+ main{max-width:none;gap:16px;padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+ h1{font-size:48px}
+ .meta{font-size:18px}
+ #newb{font-size:18px;min-height:52px;padding:0 24px}
+ #board{border-width:4px;gap:4px;border-radius:14px}
+ .tools button{font-size:16px;min-height:60px}
+ .tools svg{width:28px;height:28px}
  #pad{gap:10px}
- #pad button{min-height:clamp(72px,8vh,96px);border-radius:16px}
- #pad b{font-size:42px}
- #pad small{font-size:16px}
+ #pad button{min-height:clamp(64px,6.5dvh,84px);border-radius:16px;padding:0}
+ #pad b{font-size:40px}
 }
 
 /* Landscape (tablets, desktop, phones on their side): board left at full height, controls right */
 @media (orientation:landscape) and (min-width:640px){
- :root{--side:clamp(250px,30vw,380px);--gap:clamp(20px,4vw,56px)}
- main{max-width:none;display:grid;grid-template-columns:auto var(--side);align-content:center;grid-template-rows:auto 1fr auto auto;
-  grid-template-areas:"board head" "board ." "board tools" "board pad";column-gap:var(--gap);row-gap:clamp(8px,2dvh,20px);justify-content:center}
+ :root{--side:clamp(240px,27vw,340px);--gap:clamp(16px,3vw,40px)}
+ main{display:grid;grid-template-columns:minmax(0,1fr) var(--side);grid-template-rows:auto 1fr auto auto;
+  grid-template-areas:"board head" "board ." "board tools" "board pad";column-gap:var(--gap);row-gap:clamp(8px,2dvh,18px);
+  /* cap the width at "a square board + the side column", so the pair stays together and centred */
+  max-width:calc(100dvh + var(--side) + var(--gap) + 80px);
+  padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(10px,env(safe-area-inset-bottom))}
  header{grid-area:head}
  .wrap{grid-area:board}
  .tools{grid-area:tools}
  #pad{grid-area:pad;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.2dvh,12px)}
- #board{width:min(calc(100dvh - 2 * max(12px,env(safe-area-inset-top),env(safe-area-inset-bottom))),
-  calc(100vw - var(--side) - var(--gap) - max(16px,env(safe-area-inset-left)) - max(16px,env(safe-area-inset-right))));min-width:0}
- #pad button{min-height:clamp(44px,11dvh,104px);flex-direction:row;gap:8px;border-radius:16px}
- #pad b{font-size:clamp(22px,5dvh,44px)}
- #pad small{font-size:clamp(13px,2dvh,16px);align-self:flex-end;padding-bottom:.4em}
- .tools button{min-height:clamp(44px,8dvh,72px)}
+ #pad button{min-height:clamp(44px,10dvh,96px);border-radius:16px;padding:0}
+ #pad b{font-size:clamp(22px,5dvh,42px)}
+ .tools button{min-height:clamp(44px,8dvh,68px)}
  /* hint toast sits over the control column, not the board */
  #toast{position:relative;grid-area:head;align-self:start;left:auto;top:auto;width:auto;transform:none;opacity:0;transition:opacity .2s,visibility 0s .2s}
  #toast.show{transform:none;opacity:1;transition:opacity .2s}
 }
-@media (orientation:landscape) and (min-width:640px) and (min-height:700px){
- h1{font-size:48px}
- .meta{font-size:18px}
+@media (orientation:landscape) and (min-width:640px) and (min-height:640px){
+ h1{font-size:44px}
+ .meta{font-size:17px}
  #newb{font-size:18px;min-height:52px;padding:0 22px}
  .tools button{font-size:16px}
- .tools svg{width:30px;height:30px}
+ .tools svg{width:28px;height:28px}
 }
 </style>
 </head>
@@ -442,7 +455,7 @@ $('#board').innerHTML = [...Array(9)].map(() => '<div class="bx">' + '<div class
   const i = ((b / 3 | 0) * 3 + (k / 3 | 0)) * 9 + (b % 3) * 3 + k % 3;
   cells[i] = el; el.dataset.i = i;
 }));
-$('#pad').innerHTML = [1,2,3,4,5,6,7,8,9].map(d => `<button data-n="${d}" aria-label="${d}"><b>${d}</b><small></small></button>`).join('');
+$('#pad').innerHTML = [1,2,3,4,5,6,7,8,9].map(d => `<button data-n="${d}" aria-label="${d}"><b>${d}</b></button>`).join('');
 const padBtns = [...document.querySelectorAll('#pad button')];
 
 const fmt = t => `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`;
@@ -461,7 +474,7 @@ function render(popAt) {
     else el.textContent = '';
     el.setAttribute('aria-label', `Row ${R(i) + 1}, column ${C(i) + 1}, ${v || 'empty'}`);
   }
-  padBtns.forEach((b, k) => { const n = left[k + 1]; b.querySelector('small').textContent = n || ''; b.classList.toggle('done', !n); });
+  padBtns.forEach((b, k) => b.classList.toggle('done', !left[k + 1])); // dim a digit once all nine are placed
   $('#notes').setAttribute('aria-pressed', S.noteMode);
   $('#lvl').textContent = NAME[S.diff];
   $('#mis').textContent = S.mis;
