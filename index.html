@@ -74,10 +74,53 @@ button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
 .card .ghost{background:none;justify-content:center;color:var(--note)}
 #toast{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translate(-50%,-140%);width:min(calc(100% - 32px),508px);background:var(--cell);color:var(--given);
  padding:12px 16px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,30,.35);font-size:15px;line-height:1.35;transition:transform .25s ease;z-index:4}
+#toast:not(.show){visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
 #toast.show{transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
 @media (prefers-reduced-motion:reduce){.c.pop{animation:none}}
 @media (min-height:820px){#board{width:min(100%,calc(100dvh - 360px))}}
+
+/* Portrait tablets: same column, everything scaled up */
+@media (orientation:portrait) and (min-width:700px){
+ main{max-width:min(920px,100%);gap:22px;padding-left:max(28px,env(safe-area-inset-left));padding-right:max(28px,env(safe-area-inset-right))}
+ h1{font-size:52px}
+ .meta{font-size:19px}
+ #newb{font-size:19px;min-height:54px;padding:0 24px}
+ #board{width:min(100%,calc(100dvh - 340px));border-width:4px;gap:4px;border-radius:14px}
+ .tools button{font-size:16px;min-height:64px}
+ .tools svg{width:30px;height:30px}
+ #pad{gap:10px}
+ #pad button{min-height:clamp(72px,8vh,96px);border-radius:16px}
+ #pad b{font-size:42px}
+ #pad small{font-size:16px}
+}
+
+/* Landscape (tablets, desktop, phones on their side): board left at full height, controls right */
+@media (orientation:landscape) and (min-width:640px){
+ :root{--side:clamp(250px,30vw,380px);--gap:clamp(20px,4vw,56px)}
+ main{max-width:none;display:grid;grid-template-columns:auto var(--side);align-content:center;grid-template-rows:auto 1fr auto auto;
+  grid-template-areas:"board head" "board ." "board tools" "board pad";column-gap:var(--gap);row-gap:clamp(8px,2dvh,20px);justify-content:center}
+ header{grid-area:head}
+ .wrap{grid-area:board}
+ .tools{grid-area:tools}
+ #pad{grid-area:pad;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.2dvh,12px)}
+ #board{width:min(calc(100dvh - 2 * max(12px,env(safe-area-inset-top),env(safe-area-inset-bottom))),
+  calc(100vw - var(--side) - var(--gap) - max(16px,env(safe-area-inset-left)) - max(16px,env(safe-area-inset-right))));min-width:0}
+ #pad button{min-height:clamp(44px,11dvh,104px);flex-direction:row;gap:8px;border-radius:16px}
+ #pad b{font-size:clamp(22px,5dvh,44px)}
+ #pad small{font-size:clamp(13px,2dvh,16px);align-self:flex-end;padding-bottom:.4em}
+ .tools button{min-height:clamp(44px,8dvh,72px)}
+ /* hint toast sits over the control column, not the board */
+ #toast{position:relative;grid-area:head;align-self:start;left:auto;top:auto;width:auto;transform:none;opacity:0;transition:opacity .2s,visibility 0s .2s}
+ #toast.show{transform:none;opacity:1;transition:opacity .2s}
+}
+@media (orientation:landscape) and (min-width:640px) and (min-height:700px){
+ h1{font-size:48px}
+ .meta{font-size:18px}
+ #newb{font-size:18px;min-height:52px;padding:0 22px}
+ .tools button{font-size:16px}
+ .tools svg{width:30px;height:30px}
+}
 </style>
 </head>
 <body>
@@ -95,9 +138,8 @@ button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
   <button id="hint" aria-label="Hint"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>Hint</button>
  </div>
  <div id="pad"></div>
+ <div id="toast" role="status" aria-live="polite"></div>
 </main>
-
-<div id="toast" role="status" aria-live="polite"></div>
 
 <div class="sheet" id="menu"><div class="card">
  <h2>New game</h2>
