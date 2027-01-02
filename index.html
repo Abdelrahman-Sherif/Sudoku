@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sudoku</title>
-<meta name="claude:search" content="A mobile-first Sudoku game with no ads. Easy, Medium, Hard and Expert are graded by the solving techniques each puzzle needs, from singles to X-Wings and chains. Fill the 9×9 grid with a big number pad, pencil in notes, undo, erase and get hints that name the technique. White puzzle board on a bold cobalt ground; progress is saved in the browser, and it installs to the home screen and works offline.">
+<meta name="claude:search" content="A mobile-first Sudoku game with no ads. Easy, Medium, Hard and Expert are graded by the solving techniques each puzzle needs, from singles to X-Wings and chains. Fill the 9×9 grid with a big number pad, pencil in notes, undo, erase and get hints that walk through the reasoning on the board, step by step. White puzzle board on a bold cobalt ground; progress is saved in the browser, and it installs to the home screen and works offline.">
 <meta name="theme-color" content="#2443d6">
 <script>try{if(localStorage.getItem('sudoku.theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -50,7 +50,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .c.on.x{color:var(--bad)}
 .c.pop{animation:pop .28s ease-out}
 @keyframes pop{50%{transform:scale(1.18)}}
-.n{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);font-size:9px;font-size:2.7cqi;color:var(--note);font-weight:500;line-height:1}
+.n{position:absolute;inset:2px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);font-size:9px;font-size:2.7cqi;color:var(--note);font-weight:500;line-height:1}
 .n i{display:grid;place-items:center;font-style:normal}
 .n i.h{color:var(--user);font-weight:700}
 .c.on .n{color:var(--given)}
@@ -78,6 +78,36 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #toast:not(.show){visibility:hidden;transition:transform .25s ease,visibility 0s .25s}
 #toast.show{transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+/* Hint overlay: the board shows one deduction, the panel replaces tools + pad */
+:root{--dimink:light-dark(#c3c8de,#343c68);--pt:light-dark(#dde4ff,#2a3a80);--mark:light-dark(#2443d6,#8fb0ff)}
+.c.dim{color:var(--dimink)}
+.c.u{background:var(--peer)}
+.c.pt{background:var(--pt);box-shadow:inset 0 0 0 2px var(--ring)}
+.c.tg{background:var(--sel);box-shadow:inset 0 0 0 3px var(--ring)}
+.ghost{color:var(--user);opacity:.6;font-weight:600}
+main.hinting .n{font-size:11px;font-size:3.3cqi;font-weight:600}
+.n i.m{color:light-dark(#fff,#0a1238);background:var(--mark);border-radius:50%;font-weight:700;margin:8%}
+.c.hit{box-shadow:inset 0 0 0 2px var(--bad)}
+.n i.x{color:var(--bad);font-weight:700;text-decoration:line-through;text-decoration-thickness:2px}
+main.hinting .tools,main.hinting #pad{display:none}
+#hintcard{display:none;background:var(--cell);color:var(--given);border-radius:18px;padding:12px 14px 14px;flex-direction:column;gap:8px;box-shadow:0 10px 30px rgba(0,0,30,.3)}
+main.hinting #hintcard{display:flex}
+#board{position:relative}
+#links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#links line{stroke:var(--mark);stroke-width:.05;stroke-linecap:round}
+#links line.w{stroke-dasharray:.12 .1;opacity:.8}
+.hc-top{display:flex;align-items:center;gap:10px}
+#hcTitle{font-size:18px;font-weight:700}
+#hcCount{color:var(--note);font-size:14px}
+#hcClose{margin-left:auto;width:44px;font-size:28px;line-height:1;color:var(--note)}
+#hcText{margin:0;font-size:16px;line-height:1.45;flex:1}
+.hc-nav{display:flex;align-items:center;gap:10px}
+.hc-nav button{padding:0 18px;background:var(--peer);font-weight:600}
+.hc-nav button:disabled{opacity:.35}
+#hcNext{background:var(--mark);color:light-dark(#fff,#0a1238)}
+#hcDots{display:flex;gap:6px;flex:1;justify-content:center;flex-wrap:wrap}
+#hcDots i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+#hcDots i.on{background:var(--mark)}
 @media (prefers-reduced-motion:reduce){.c.pop{animation:none}}
 @media (min-height:820px){#board{width:min(100%,calc(100dvh - 360px))}}
 
@@ -121,6 +151,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
  header{grid-area:head}
  .wrap{grid-area:board}
  .tools{grid-area:tools}
+ #hintcard{grid-column:2;grid-row:3 / 5;align-self:end}
  #pad{grid-area:pad;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,1.2dvh,12px)}
  #pad button{min-height:clamp(44px,10dvh,96px);border-radius:16px;padding:0}
  #pad b{font-size:clamp(22px,5dvh,42px)}
@@ -153,6 +184,11 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <button id="hint" aria-label="Hint"><svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.3h6c0-1 .4-1.8 1-2.3A7 7 0 0 0 12 2z"/></svg>Hint</button>
  </div>
  <div id="pad"></div>
+ <div id="hintcard" role="dialog" aria-label="Hint">
+  <div class="hc-top"><span id="hcTitle"></span><span id="hcCount"></span><button id="hcClose" aria-label="Close hint">×</button></div>
+  <p id="hcText"></p>
+  <div class="hc-nav"><button id="hcBack">Back</button><div id="hcDots"></div><button id="hcNext">Next</button></div>
+ </div>
  <div id="toast" role="status" aria-live="polite"></div>
 </main>
 
@@ -237,7 +273,20 @@ function Logic() {
   // ---- human-style solver. Each technique mutates (v, c) and returns true if it made progress.
   // v: values (0 = empty), c: candidate bitmask per cell (bit d set = d possible).
   function place(v, c, i, d) { v[i] = d; c[i] = 0; for (const j of PEERS[i]) c[j] &= ~(1 << d); }
-  function elim(c, cells, mask) { let ch = false; for (const j of cells) if (c[j] & mask) { c[j] &= ~mask; ch = true; } return ch; }
+
+  // Explanations: when `rec` is set (only while building a hint), every removal is logged and the technique
+  // that fired leaves a plain-language sentence plus the cells its pattern uses. Generation leaves rec null.
+  let rec = null;
+  const cut = (c, j, mask) => { const gone = c[j] & mask; if (!gone) return false; c[j] &= ~mask; if (rec) for (const d of digits(gone)) rec.el.push([j, d]); return true; };
+  // fn() returns {text, marks: [[cell, digit]] to circle, units: [unit index] to tint}
+  const note = (fn, cells) => { if (rec) Object.assign(rec, {units: [], marks: []}, fn(), {cells}); };
+  const ui = u => UNITS.indexOf(u);
+  function elim(c, cells, mask) { let ch = false; for (const j of cells) if (cut(c, j, mask)) ch = true; return ch; }
+  const BOXN = ['top-left', 'top', 'top-right', 'left', 'centre', 'right', 'bottom-left', 'bottom', 'bottom-right'];
+  const cn = i => `R${R(i) + 1}C${C(i) + 1}`;
+  const uName = k => k < 9 ? `row ${k + 1}` : k < 18 ? `column ${k - 8}` : `the ${BOXN[k - 18]} box`;
+  const unitOf = u => uName(UNITS.indexOf(u));
+  const and = (a, w = 'and') => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ` ${w} ` + a[a.length - 1];
 
   function nakedSingle(v, c) {
     for (let i = 0; i < 81; i++) if (!v[i] && pc(c[i]) === 1) { place(v, c, i, digits(c[i])[0]); return true; }
@@ -256,12 +305,19 @@ function Logic() {
       const at = bx.filter(i => c[i] >> d & 1);
       if (at.length < 2) continue;
       for (const [LINES, f] of [[ROWS, R], [COLS, C]]) if (at.every(i => f(i) === f(at[0])))
-        if (elim(c, LINES[f(at[0])].filter(i => !bx.includes(i)), 1 << d)) return true;
+        if (elim(c, LINES[f(at[0])].filter(i => !bx.includes(i)), 1 << d)) {
+          const line = unitOf(LINES[f(at[0])]);
+          note(() => ({text: `In ${unitOf(bx)}, ${d} can only go in ${line}. So no other cell in ${line} can be ${d}.`, marks: at.map(i => [i, d]), units: [ui(bx), ui(LINES[f(at[0])])]}), at);
+          return true;
+        }
     }
     for (const line of [...ROWS, ...COLS]) for (let d = 1; d <= 9; d++) {
       const at = line.filter(i => c[i] >> d & 1);
       if (at.length < 2 || !at.every(i => B(i) === B(at[0]))) continue;
-      if (elim(c, BOXES[B(at[0])].filter(i => !line.includes(i)), 1 << d)) return true;
+      if (elim(c, BOXES[B(at[0])].filter(i => !line.includes(i)), 1 << d)) {
+        note(() => ({text: `In ${unitOf(line)}, ${d} can only go inside ${unitOf(BOXES[B(at[0])])}. So no other cell in that box can be ${d}.`, marks: at.map(i => [i, d]), units: [ui(line), ui(BOXES[B(at[0])])]}), at);
+        return true;
+      }
     }
     return false;
   }
@@ -270,7 +326,10 @@ function Logic() {
       const open = u.filter(i => !v[i] && pc(c[i]) >= 2 && pc(c[i]) <= n);
       for (const set of combos(open, n)) {
         const m = set.reduce((a, i) => a | c[i], 0);
-        if (pc(m) === n && elim(c, u.filter(i => !v[i] && !set.includes(i)), m)) return true;
+        if (pc(m) === n && elim(c, u.filter(i => !v[i] && !set.includes(i)), m)) {
+          note(() => ({text: `These ${n} cells can only hold ${and(digits(m))} between them, so they use up those digits. No other cell in ${unitOf(u)} can be ${and(digits(m), 'or')}.`, marks: set.flatMap(i => digits(c[i]).map(e => [i, e])), units: [ui(u)]}), set);
+          return true;
+        }
       }
     }
     return false;
@@ -285,8 +344,11 @@ function Logic() {
         if (cells.length !== n) continue;
         const keep = set.reduce((a, d) => a | 1 << d, 0);
         let ch = false;
-        for (const i of cells) if (c[i] & ~keep) { c[i] &= keep; ch = true; }
-        if (ch) return true;
+        for (const i of cells) if (cut(c, i, ~keep & 0x3FE)) ch = true;
+        if (ch) {
+          note(() => ({text: `In ${unitOf(u)}, ${and(set)} fit only in these ${n} cells. So these cells must hold exactly those digits, and nothing else fits there.`, marks: cells.flatMap(i => digits(c[i] & keep).map(e => [i, e])), units: [ui(u)]}), cells);
+          return true;
+        }
       }
     }
     return false;
@@ -301,7 +363,11 @@ function Logic() {
         const inBase = new Set(set.flat());
         const base = new Set(set.map(a => a[0]).map(i => cover === C ? R(i) : C(i)));
         const targets = cov.flatMap(k => COVER[k]).filter(i => !inBase.has(i) && !base.has(cover === C ? R(i) : C(i)));
-        if (elim(c, targets, 1 << d)) return true;
+        if (elim(c, targets, 1 << d)) {
+          const bw = cover === C ? 'rows' : 'columns', cw = cover === C ? 'columns' : 'rows';
+          note(() => ({text: `In ${bw} ${and([...base].map(k => k + 1))}, ${d} fits only in ${cw} ${and(cov.map(k => k + 1))}. Each of these ${bw} needs its ${d} in one of those ${cw}, which fills them. No other cell in those ${cw} can be ${d}.`, marks: [...inBase].map(i => [i, d]), units: [...[...base].map(k => cover === C ? k : 9 + k), ...cov.map(k => cover === C ? 9 + k : k)]}), [...inBase]);
+          return true;
+        }
       }
     }
     return false;
@@ -318,7 +384,16 @@ function Logic() {
         if (pc(z) !== 1) continue;
         if (xyz ? !(c[p] & z) || ((c[x] | c[y]) & ~c[p]) : (z & c[p]) || pc((c[x] | c[y]) & c[p]) !== 2) continue;
         const targets = ALL.filter(i => !v[i] && i !== x && i !== y && i !== p && sees(i, x) && sees(i, y) && (!xyz || sees(i, p)));
-        if (elim(c, targets, z)) return true;
+        if (elim(c, targets, z)) {
+          const zd = digits(z)[0];
+          const mk = () => [p, x, y].flatMap(i => digits(c[i]).map(e => [i, e]));
+          if (xyz) note(() => ({text: `${cn(p)} is ${and(digits(c[p]), 'or')}. ${cn(x)} is ${and(digits(c[x]), 'or')}, ${cn(y)} is ${and(digits(c[y]), 'or')}. Whatever ${cn(p)} turns out to be, one of these three cells ends up as ${zd}. So a cell that sees all three can't be ${zd}.`, marks: mk()}), [p, x, y]);
+          else {
+            const a = digits(c[p] & c[x])[0], b = digits(c[p] & c[y])[0];
+            note(() => ({text: `${cn(p)} is ${a} or ${b}. If it's ${a}, ${cn(x)} must be ${zd}. If it's ${b}, ${cn(y)} must be ${zd}. Either way one of them is ${zd}, so a cell that sees both can't be ${zd}.`, marks: mk()}), [p, x, y]);
+          }
+          return true;
+        }
       }
     }
     return false;
@@ -341,25 +416,36 @@ function Logic() {
     const weak = (i, d) => [...PEERS[i].filter(j => c[j] >> d & 1).map(j => [j, d]), ...digits(c[i] & ~(1 << d)).map(e => [i, e])];
     // Try one conclusion "(a,x) or (b,y)"; returns true if it removed anything.
     const conclude = (a, x, b, y) => {
-      if (a === b && x === y) { if (c[a] !== 1 << x) { c[a] = 1 << x; return true; } return false; }
-      if (a === b) { const k = (1 << x) | (1 << y); if (c[a] & ~k) { c[a] &= k; return true; } return false; }
+      if (a === b && x === y) return cut(c, a, c[a] & ~(1 << x));
+      if (a === b) return cut(c, a, c[a] & ~((1 << x) | (1 << y)));
       if (x === y) return elim(c, ALL.filter(i => !v[i] && i !== a && i !== b && sees(i, a) && sees(i, b)), 1 << x);
       if (!sees(a, b)) return false;
-      let ch = false;
-      if (c[b] >> x & 1) { c[b] &= ~(1 << x); ch = true; }
-      if (c[a] >> y & 1) { c[a] &= ~(1 << y); ch = true; }
-      return ch;
+      const p = cut(c, b, 1 << x), q = cut(c, a, 1 << y);
+      return p || q;
+    };
+    const tell = (path, a, x, b, y) => {
+      const s = path.map(([i, d], k) => `${cn(i)} ${k % 2 ? 'is' : "isn't"} ${d}`);
+      const end = a === b && x === y ? `. So ${cn(a)} must be ${x}`
+        : a === b ? `. So ${cn(a)} can only be ${x} or ${y}`
+        : x === y ? `. Either way there's a ${x} in one of them, so no cell that sees both can be ${x}`
+        : `. They see each other, so ${cn(b)} can't be ${x} and ${cn(a)} can't be ${y}`;
+      return `Chain: if ${s[0]}, then ${s.slice(1).join(', so ')}. So either ${cn(a)} is ${x} or ${cn(b)} is ${y}${end}.`;
     };
     for (let a = 0; a < 81; a++) if (!v[a]) for (const x of digits(c[a])) {
       // BFS over (node, next link type). 1 = next link must be strong.
-      const seen = new Set([a * 20 + x * 2 + 1]);
-      let q = [[a, x, 1]];
+      const k0 = a * 20 + x * 2 + 1, parent = new Map([[k0, -1]]);
+      let q = [[a, x, 1, k0]];
       while (q.length) {
         const nq = [];
-        for (const [i, d, s] of q) for (const [j, e] of (s ? strong(i, d) : weak(i, d))) {
-          if (s && !(j === a && e === x) && conclude(a, x, j, e)) return true;
+        for (const [i, d, s, ki] of q) for (const [j, e] of (s ? strong(i, d) : weak(i, d))) {
+          if (s && !(j === a && e === x) && conclude(a, x, j, e)) {
+            const path = [[j, e]];
+            for (let k = ki; k !== -1; k = parent.get(k)) path.unshift([k / 20 | 0, (k % 20) >> 1]);
+            note(() => ({text: tell(path, a, x, j, e), marks: path}), [...new Set(path.map(n => n[0]))]);
+            return true;
+          }
           const k = j * 20 + e * 2 + (s ? 0 : 1);
-          if (!seen.has(k)) { seen.add(k); nq.push([j, e, s ? 0 : 1]); }
+          if (!parent.has(k)) { parent.set(k, ki); nq.push([j, e, s ? 0 : 1, k]); }
         }
         q = nq;
       }
@@ -413,22 +499,56 @@ function Logic() {
     }
   }
 
-  // Next step for a player: start from the givens plus their correct entries and find the easiest single.
-  // If none exists yet, apply harder eliminations until one appears and report which were needed.
-  const UNAME = k => k < 9 ? `row ${k + 1}` : k < 18 ? `column ${k - 8}` : `box ${k - 17}`;
+  // Next step for a player, explained. Start from the givens plus their correct entries; if no single is
+  // available, apply harder techniques (logging each) until one appears. Then keep only the logged steps the
+  // final single depends on, walking backwards: a step counts if it removed a candidate that is needed, and
+  // then everything in its own pattern becomes needed too.
   function nextHint(vals) {
     const v = Array(81).fill(0), c = Array(81).fill(0x3FE);
     for (let i = 0; i < 81; i++) if (vals[i]) place(v, c, i, vals[i]);
-    const via = [];
-    for (let guard = 0; guard < 200; guard++) {
-      for (let i = 0; i < 81; i++) if (!v[i] && pc(c[i]) === 1) return {i, d: digits(c[i])[0], why: `Naked single: ${digits(c[i])[0]} is the only candidate left in this cell`, via};
-      for (let k = 0; k < 27; k++) for (let d = 1; d <= 9; d++) {
-        const at = UNITS[k].filter(i => c[i] >> d & 1);
-        if (at.length === 1 && !UNITS[k].some(i => v[i] === d)) return {i: at[0], d, why: `Hidden single: this is the only place for ${d} in ${UNAME(k)}`, via};
+    const steps = [];
+    const finish = (i, d, need, conclusion) => {
+      const keep = [];
+      for (let k = steps.length - 1; k >= 0; k--) {
+        const st = steps[k];
+        if (!st.el.some(([j, e]) => need[j] >> e & 1)) continue;
+        keep.unshift(st);
+        for (const j of st.cells) need[j] = 0x3FE;
       }
+      const cells = [...new Set([i, ...keep.flatMap(st => st.cells)])];
+      const view = st => {
+        const show = [...new Set([...st.cells, ...st.el.map(([j]) => j)])];
+        return {name: st.name, text: st.text, cells: st.cells, marks: st.marks, units: st.units, gone: st.el,
+          cand: Object.fromEntries(show.map(j => [j, st.before[j]]))};
+      };
+      return {i, d, steps: keep.map(view), ...conclusion(keep)};
+    };
+    for (let guard = 0; guard < 200; guard++) {
+      for (let i = 0; i < 81; i++) if (!v[i] && pc(c[i]) === 1) {
+        const d = digits(c[i])[0], need = Array(81).fill(0);
+        need[i] = 0x3FE & ~(1 << d);
+        const seen = [...new Set(PEERS[i].map(j => v[j]).filter(Boolean))].sort();
+        return finish(i, d, need, keep => {
+          const ruled = [...new Set(keep.flatMap(st => st.el.filter(([j]) => j === i).map(([, e]) => e)))].sort();
+          return {title: 'Naked single', units: [R(i), 9 + C(i), 18 + B(i)],
+            text: `This cell can only be ${d}. Its row, column and box already have ${and(seen)}` +
+              (ruled.length ? `, and ${and(ruled)} ${ruled.length > 1 ? 'were' : 'was'} ruled out in the ${keep.length > 1 ? 'steps' : 'step'} before.` : '.')};
+        });
+      }
+      for (let k = 0; k < 27; k++) for (let d = 1; d <= 9; d++) {
+        const u = UNITS[k], at = u.filter(i => c[i] >> d & 1);
+        if (at.length !== 1 || u.some(i => v[i] === d)) continue;
+        const i = at[0], need = Array(81).fill(0);
+        for (const j of u) if (j !== i && !v[j]) need[j] = 1 << d;
+        return finish(i, d, need, keep => ({title: 'Hidden single', units: [k],
+          text: `${d} has only one place left in ${uName(k)}: this cell. ` +
+            (keep.length ? `The other spots were ruled out in the ${keep.length > 1 ? 'steps' : 'step'} before.` : `Every other empty cell in ${uName(k)} already sees a ${d} in its row, column or box.`)}));
+      }
+      rec = {el: [], text: '', cells: [], marks: [], units: [], before: c.slice()};
       const t = TECH.slice(2).find(([, , f]) => f(v, c));
+      const st = rec; rec = null;
       if (!t) return null;
-      if (!via.includes(t[0])) via.push(t[0]);
+      steps.push({name: t[0], ...st});
     }
     return null;
   }
@@ -453,7 +573,8 @@ const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch
 
 // Build the board once: 9 boxes of 9 cells; cells[i] is indexed row-major.
 const cells = [];
-$('#board').innerHTML = [...Array(9)].map(() => '<div class="bx">' + '<div class="c" role="gridcell"></div>'.repeat(9) + '</div>').join('');
+$('#board').innerHTML = [...Array(9)].map(() => '<div class="bx">' + '<div class="c" role="gridcell"></div>'.repeat(9) + '</div>').join('') +
+  '<svg id="links" viewBox="0 0 9 9" preserveAspectRatio="none" aria-hidden="true"></svg>';
 [...document.querySelectorAll('.bx')].forEach((bx, b) => [...bx.children].forEach((el, k) => {
   const i = ((b / 3 | 0) * 3 + (k / 3 | 0)) * 9 + (b % 3) * 3 + k % 3;
   cells[i] = el; el.dataset.i = i;
@@ -464,6 +585,7 @@ const padBtns = [...document.querySelectorAll('#pad button')];
 const fmt = t => `${t / 60 | 0}:${String(t % 60).padStart(2, '0')}`;
 
 function render(popAt) {
+  if (HV) return renderHint();
   const sel = S.sel, sv = sel >= 0 ? S.val[sel] : 0;
   const left = Array(10).fill(9);
   for (let i = 0; i < 81; i++) {
@@ -487,7 +609,7 @@ function render(popAt) {
 const snap = () => { S.hist.push([S.val.slice(), S.notes.slice()]); if (S.hist.length > 200) S.hist.shift(); };
 
 function input(d) {
-  if (!S || busy) return;
+  if (!S || busy || HV) return;
   const i = S.sel;
   if (i < 0 || S.done || S.puz[i]) return;
   if (S.noteMode) {
@@ -504,33 +626,97 @@ function input(d) {
 }
 
 function erase() {
-  if (!S || busy) return;
+  if (!S || busy || HV) return;
   const i = S.sel;
   if (i < 0 || S.done || S.puz[i] || (!S.val[i] && !S.notes[i])) return;
   snap(); S.val[i] = 0; S.notes[i] = 0; after();
 }
 
 function undo() {
-  if (!S || busy || S.done || !S.hist.length) return;
+  if (!S || busy || HV || S.done || !S.hist.length) return;
   [S.val, S.notes] = S.hist.pop(); after();
 }
 
-// Hint: ask the logic solver for the easiest next deduction from the givens plus the player's correct digits.
+// Hint: ask the logic solver for the easiest next deduction (from the givens plus the player's correct digits)
+// and walk through it step by step on the board. Nothing changes until the player taps "Fill in".
+let HV = null; // {h, steps, k} while the hint overlay is open
+const unitCells = k => [...Array(81).keys()].filter(i => k < 9 ? R(i) === k : k < 18 ? C(i) === k - 9 : B(i) === k - 18);
+
 function hint() {
-  if (!S || busy || S.done) return;
+  if (!S || busy || S.done || HV) return;
   const known = S.val.map((v, i) => v === S.sol[i] ? v : 0);
-  let h = L.nextHint(known);
-  if (!h) {
+  const h = L.nextHint(known);
+  if (!h) { // beyond the technique set: reveal a cell rather than pretend
     const open = [...Array(81).keys()].filter(j => !known[j]);
     if (!open.length) return;
     const i = open[Math.random() * open.length | 0];
-    h = {i, d: S.sol[i], why: 'No logical step found from here, so one cell was revealed', via: []};
+    snap(); S.sel = i; S.val[i] = S.sol[i]; S.notes[i] = 0; S.hints++;
+    toast('No logical step found from here, so one cell was revealed.');
+    return after(i);
   }
+  const main = $('main');
+  // keep the panel the same height as tools + pad, so the board doesn't jump
+  const gap = parseFloat(getComputedStyle(main).rowGap) || 0;
+  $('#hintcard').style.minHeight = ($('.tools').offsetHeight + $('#pad').offsetHeight + gap) + 'px';
+  HV = {h, k: 0, steps: [...h.steps, {name: h.title, text: h.text, units: h.units, target: h.i, d: h.d}]};
+  main.classList.add('hinting');
+  renderHint();
+  $('#hcNext').focus({preventScroll: true});
+}
+
+function renderHint() {
+  const {h, steps, k} = HV, st = steps[k], last = k === steps.length - 1;
+  const inUnit = new Set((st.units || []).flatMap(unitCells));
+  const pat = new Set(st.cells || []);
+  const mark = new Set((st.marks || []).map(([j, d]) => j * 10 + d));
+  const gone = new Set((st.gone || []).map(([j, d]) => j * 10 + d));
+  const hit = new Set((st.gone || []).map(([j]) => j));
+  const cand = st.cand || {};
+  for (let i = 0; i < 81; i++) {
+    const el = cells[i], v = S.val[i] === S.sol[i] ? S.val[i] : 0;
+    const involved = inUnit.has(i) || pat.has(i) || hit.has(i) || i === h.i;
+    el.className = 'c' + (S.puz[i] ? ' g' : '') + (involved ? '' : ' dim') + (inUnit.has(i) ? ' u' : '') +
+      (pat.has(i) ? ' pt' : hit.has(i) && !last ? ' hit' : '') + (last && i === h.i ? ' tg' : '');
+    if (v) el.textContent = v;
+    else if (last && i === h.i) el.innerHTML = `<span class="ghost">${h.d}</span>`;
+    else if (cand[i] != null) el.innerHTML = '<div class="n">' + [1,2,3,4,5,6,7,8,9].map(d =>
+      cand[i] >> d & 1 ? `<i class="${gone.has(i * 10 + d) ? 'x' : mark.has(i * 10 + d) ? 'm' : ''}">${d}</i>` : '<i></i>').join('') + '</div>';
+    else el.textContent = '';
+  }
+  // Chains: draw the path between candidates. Links alternate strong (solid) and weak (dashed), starting strong.
+  const at = ([j, d]) => [C(j) + ((d - 1) % 3 + .5) / 3, R(j) + (((d - 1) / 3 | 0) + .5) / 3];
+  $('#links').innerHTML = st.name === 'Chain' ? st.marks.slice(1).map((n, k) => {
+    let [x1, y1] = at(st.marks[k]), [x2, y2] = at(n);
+    const len = Math.hypot(x2 - x1, y2 - y1), r = .13 / (len || 1); // stop at the circles' edges
+    if (len > .3) [x1, y1, x2, y2] = [x1 + (x2 - x1) * r, y1 + (y2 - y1) * r, x2 - (x2 - x1) * r, y2 - (y2 - y1) * r];
+    return `<line class="${k % 2 ? 'w' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+  }).join('') : '';
+  $('#hcTitle').textContent = st.name;
+  $('#hcCount').textContent = steps.length > 1 ? `Step ${k + 1} of ${steps.length}` : '';
+  $('#hcText').textContent = st.text;
+  $('#hcDots').innerHTML = steps.length > 1 ? steps.map((_, j) => `<i class="${j === k ? 'on' : ''}"></i>`).join('') : '';
+  $('#hcBack').disabled = k === 0;
+  $('#hcNext').textContent = last ? `Fill in ${h.d}` : 'Next';
+}
+
+function closeHint() {
+  if (!HV) return;
+  HV = null;
+  $('#links').innerHTML = '';
+  $('main').classList.remove('hinting');
+  render();
+}
+
+function applyHint() {
+  const {h} = HV;
+  closeHint();
   snap(); S.sel = h.i; S.val[h.i] = h.d; S.notes[h.i] = 0; S.hints++;
   for (const j of PEERS[h.i]) S.notes[j] &= ~(1 << h.d);
-  toast((h.via.length ? `Needs ${h.via.join(' + ')} first. ` : '') + h.why + '.');
   after(h.i);
 }
+$('#hcClose').onclick = closeHint;
+$('#hcBack').onclick = () => { if (HV && HV.k > 0) { HV.k--; renderHint(); } };
+$('#hcNext').onclick = () => { if (!HV) return; if (HV.k < HV.steps.length - 1) { HV.k++; renderHint(); } else applyHint(); };
 
 let toastT;
 function toast(msg) {
@@ -553,6 +739,7 @@ function after(popAt) {
 let busy = false;
 async function newGame(diff) {
   if (busy) return;
+  closeHint();
   busy = true;
   $('#menu').classList.remove('open'); $('#win').classList.remove('open');
   $('#lvl').textContent = 'Generating…';
@@ -564,7 +751,7 @@ async function newGame(diff) {
 
 // Events
 $('#board').addEventListener('pointerdown', e => {
-  const el = e.target.closest('.c'); if (!el || !S) return;
+  const el = e.target.closest('.c'); if (!el || !S || HV) return;
   S.sel = +el.dataset.i; render();
 });
 $('#pad').addEventListener('click', e => { const b = e.target.closest('button'); if (b) input(+b.dataset.n); });
@@ -589,6 +776,7 @@ themeUI();
 $('#wclose').onclick = () => $('#win').classList.remove('open');
 $('#restart').onclick = () => {
   if (!S || busy) return;
+  closeHint();
   Object.assign(S, {val: S.puz.slice(), notes: Array(81).fill(0), hist: [], t: 0, mis: 0, hints: 0, done: false});
   $('#menu').classList.remove('open'); render(); save();
 };
@@ -598,6 +786,12 @@ document.querySelectorAll('.sheet').forEach(s => s.addEventListener('click', e =
 document.addEventListener('keydown', e => {
   if (!S) return;
   const k = e.key;
+  if (HV) { // hint overlay: step through it, nothing else
+    if (k === 'Escape') closeHint();
+    else if (k === 'ArrowRight' || k === 'Enter') { e.preventDefault(); $('#hcNext').click(); }
+    else if (k === 'ArrowLeft') { e.preventDefault(); $('#hcBack').click(); }
+    return;
+  }
   if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === 'z') { e.preventDefault(); return undo(); }
   if (k >= '1' && k <= '9') return input(+k);
   if (k === 'Backspace' || k === 'Delete' || k === '0') return erase();
