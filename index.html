@@ -212,6 +212,7 @@ main.hinting #hintcard{display:flex}
  <button data-d="expert">Expert <span>chains, Swordfish</span></button>
  <button id="restart">Restart this puzzle</button>
  <button id="theme" aria-pressed="false">Dark mode <span id="themeState">Off</span></button>
+ <button id="wake" aria-pressed="true">Keep screen on <span id="wakeState">On</span></button>
  <button class="ghost" id="close">Cancel</button>
 </div></div>
 
@@ -798,6 +799,7 @@ function showWin() {
     (S.hints ? row(`${S.hints} hint${S.hints === 1 ? '' : 's'}`, '−' + sc.help.toLocaleString()) : '');
   $('#winmsg').textContent = '';
   $('#winlvl').textContent = NAME[S.diff];
+  syncWake(); // solved: let the screen dim again
 }
 
 function after(popAt) {
@@ -886,7 +888,43 @@ setInterval(() => {
   S.t++; $('#time').textContent = fmt(S.t);
   if (S.t % 5 === 0) save();
 }, 1000);
-document.addEventListener('visibilitychange', () => { if (S && document.hidden) save(); });
+document.addEventListener('visibilitychange', () => { if (S && document.hidden) save(); syncWake(); });
+
+// Keep the screen awake during a game (Screen Wake Lock API; iOS 16.4+, Android Chrome).
+// Released when the puzzle is solved, when the page is hidden (the browser drops it anyway),
+// and after 10 idle minutes so a phone left on the table doesn't burn its battery.
+const IDLE = 10 * 60e3;
+let wakeOn = true, wakeLock = null, wakePending = false, lastTouch = Date.now();
+try { wakeOn = localStorage.getItem('sudoku.wake') !== 'off'; } catch (e) {}
+async function syncWake() {
+  if (!('wakeLock' in navigator) || wakePending) return;
+  const want = wakeOn && S && !S.done && !document.hidden && Date.now() - lastTouch < IDLE;
+  if (want && !wakeLock) {
+    wakePending = true;
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    } catch (e) { wakeLock = null; } // denied (low battery mode, no user gesture yet): try again later
+    wakePending = false;
+  } else if (!want && wakeLock) {
+    const l = wakeLock; wakeLock = null; l.release().catch(() => {});
+  }
+}
+const touched = () => { lastTouch = Date.now(); syncWake(); };
+document.addEventListener('pointerdown', touched, true);
+document.addEventListener('keydown', touched, true);
+setInterval(syncWake, 5000);
+const wakeUI = () => {
+  $('#wake').setAttribute('aria-pressed', wakeOn);
+  $('#wakeState').textContent = wakeOn ? 'On' : 'Off';
+};
+$('#wake').onclick = () => {
+  wakeOn = !wakeOn;
+  try { localStorage.setItem('sudoku.wake', wakeOn ? 'on' : 'off'); } catch (e) {}
+  wakeUI(); syncWake();
+};
+if (!('wakeLock' in navigator)) $('#wake').hidden = true; // nothing to offer on old browsers
+wakeUI();
 
 function start(data) {
   let s = data && data.S;
