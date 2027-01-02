@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sudoku</title>
-<meta name="claude:search" content="A mobile-first Sudoku game with no ads. Easy, Medium, Hard and Expert are graded by the solving techniques each puzzle needs, from singles to X-Wings and chains. Fill the 9×9 grid with a big number pad, pencil in notes, undo, erase and get hints that walk through the reasoning on the board, step by step. White puzzle board on a bold cobalt ground; progress is saved in the browser, and it installs to the home screen and works offline.">
+<meta name="claude:search" content="A mobile-first Sudoku game with no ads. Easy, Medium, Hard and Expert are graded by the solving techniques each puzzle needs, from singles to X-Wings and chains. Fill the 9×9 grid with a big number pad, pencil in notes, undo, erase and get hints that walk through the reasoning on the board, step by step. Each win gets a score, compared with your best of the day, week and all time. White puzzle board on a bold cobalt ground; progress is saved in the browser, and it installs to the home screen and works offline.">
 <meta name="theme-color" content="#2443d6">
 <script>try{if(localStorage.getItem('sudoku.theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}</script>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -68,6 +68,16 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .card{background:var(--cell);color:var(--given);width:min(540px,100%);border-radius:20px 20px 0 0;padding:22px max(20px,env(safe-area-inset-left)) max(22px,env(safe-area-inset-bottom));display:grid;gap:10px}
 .card h2{margin:0 0 4px;font-size:26px;line-height:1.1}
 .card p{margin:0 0 6px;color:var(--note)}
+.score{display:flex;align-items:baseline;gap:8px;margin:2px 0 0}
+.score b{font-size:56px;line-height:1;font-weight:700;color:var(--user);font-variant-numeric:tabular-nums}
+.score span{color:var(--note);font-size:17px}
+.badge{margin:0;padding:8px 12px;border-radius:12px;background:var(--peer);color:var(--given)!important;font-weight:600;justify-self:start}
+.badge.top{background:var(--mark);color:light-dark(#fff,#0a1238)!important}
+.badge:empty{display:none}
+.brk{display:grid;grid-template-columns:1fr auto;gap:2px 16px;font-size:15px;color:var(--note);font-variant-numeric:tabular-nums}
+.brk b{font-weight:500;color:var(--given);text-align:right}
+.bests{font-weight:500;color:var(--given)!important}
+.bests:empty{display:none}
 .card button{background:var(--peer);font-weight:600;font-size:17px;text-align:left;padding:0 18px;min-height:52px;display:flex;justify-content:space-between;align-items:center}
 .card button span{font-weight:400;color:var(--note);font-size:15px}
 .card button.pri{background:var(--bg);color:#fff}
@@ -194,6 +204,7 @@ main.hinting #hintcard{display:flex}
 
 <div class="sheet" id="menu"><div class="card">
  <h2>New game</h2>
+ <p id="bests" class="bests"></p>
  <p>Levels are set by the hardest technique the puzzle needs, not by clue count. Your current game will be replaced.</p>
  <button data-d="easy">Easy <span>singles only</span></button>
  <button data-d="medium">Medium <span>pairs, locked candidates</span></button>
@@ -206,6 +217,9 @@ main.hinting #hintcard{display:flex}
 
 <div class="sheet" id="win"><div class="card">
  <h2>Solved</h2>
+ <div class="score"><b id="winscore">0</b><span>points</span></div>
+ <p id="winbadge" class="badge"></p>
+ <div id="winbreak" class="brk"></div>
  <p id="winmsg"></p>
  <button class="pri" data-d="same">Play again <span id="winlvl"></span></button>
  <button class="ghost" id="wclose">Look at the board</button>
@@ -659,6 +673,7 @@ function hint() {
   const gap = parseFloat(getComputedStyle(main).rowGap) || 0;
   $('#hintcard').style.minHeight = ($('.tools').offsetHeight + $('#pad').offsetHeight + gap) + 'px';
   HV = {h, k: 0, steps: [...h.steps, {name: h.title, text: h.text, units: h.units, target: h.i, d: h.d}]};
+  S.hints++; save(); // charged on opening: the last step shows the answer
   main.classList.add('hinting');
   renderHint();
   $('#hcNext').focus({preventScroll: true});
@@ -710,7 +725,7 @@ function closeHint() {
 function applyHint() {
   const {h} = HV;
   closeHint();
-  snap(); S.sel = h.i; S.val[h.i] = h.d; S.notes[h.i] = 0; S.hints++;
+  snap(); S.sel = h.i; S.val[h.i] = h.d; S.notes[h.i] = 0;
   for (const j of PEERS[h.i]) S.notes[j] &= ~(1 << h.d);
   after(h.i);
 }
@@ -726,11 +741,69 @@ function toast(msg) {
 }
 $('#toast').onclick = () => $('#toast').classList.remove('show');
 
+// ---- scoring (pure functions; tested in isolation)
+// Score weights difficulty first, then rewards speed and charges for help, so one leaderboard spans all levels.
+const SCORE = {
+  base: {easy: 1000, medium: 2000, hard: 3500, expert: 5000},
+  par: {easy: 360, medium: 720, hard: 1200, expert: 1800}, // seconds
+  mistake: .05, hint: .10, floor: .10,
+};
+function scoreOf({diff, t, mis, hints}) {
+  const base = SCORE.base[diff], par = SCORE.par[diff];
+  const speed = Math.round(base * Math.max(0, (par - t) / par));
+  const mistakes = Math.round(base * SCORE.mistake) * mis, help = Math.round(base * SCORE.hint) * hints;
+  const total = Math.max(Math.round(base * SCORE.floor), base + speed - mistakes - help);
+  return {total, base, speed, par, mistakes, help};
+}
+// Local calendar: "today" is the local date, weeks start on Monday 00:00 local time.
+const dayStart = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const weekStart = ms => { const d = new Date(dayStart(ms)); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); };
+// Compare a new score with earlier games; report the widest window it tops.
+function verdict(history, score, now) {
+  const best = from => history.filter(g => g.at >= from).reduce((m, g) => Math.max(m, g.score), -1);
+  const all = best(-Infinity), week = best(weekStart(now)), day = best(dayStart(now));
+  const n = x => x.toLocaleString();
+  if (all < 0) return {level: 'first', text: 'Your first score. Beat it next time.'};
+  if (score > all) return {level: 'all', text: `New all-time high score! Previous best: ${n(all)}`};
+  if (score > week) return {level: 'week', text: week < 0 ? `Best score this week. All-time best: ${n(all)}` : `Best score this week! All-time best: ${n(all)}`};
+  if (score > day) return {level: 'day', text: day < 0 ? `First game today. Week's best: ${n(week)}` : `Today's best score! Week's best: ${n(week)}`};
+  if (score === all) return {level: 'tie', text: `Ties your all-time best of ${n(all)}`};
+  return {level: 'none', text: `Today's best is still ${n(day)}`};
+}
+// ---- end scoring
+
+const SKEY = 'sudoku.scores';
+const loadScores = () => { try { const a = JSON.parse(localStorage.getItem(SKEY)); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+const saveScores = a => { try { localStorage.setItem(SKEY, JSON.stringify(a.slice(-1000))); } catch (e) {} };
+
+function bestsLine() {
+  const h = loadScores(), now = Date.now();
+  if (!h.length) return '';
+  const best = from => h.filter(g => g.at >= from).reduce((m, g) => Math.max(m, g.score), 0);
+  const d = best(dayStart(now)), w = best(weekStart(now)), a = best(-Infinity);
+  return `Best today ${d ? d.toLocaleString() : '–'} · this week ${w ? w.toLocaleString() : '–'} · all time ${a.toLocaleString()}`;
+}
+
+function showWin() {
+  const sc = scoreOf(S), hist = loadScores(), now = Date.now();
+  const v = S.restarted ? {level: 'none', text: "Restarted puzzle, so this score isn't saved to your records."} : verdict(hist, sc.total, now);
+  if (!S.scored && !S.restarted) { hist.push({score: sc.total, diff: S.diff, t: S.t, mis: S.mis, hints: S.hints, at: now}); saveScores(hist); S.scored = true; }
+  $('#winscore').textContent = sc.total.toLocaleString();
+  const b = $('#winbadge');
+  b.textContent = v.text; b.className = 'badge' + (['all', 'week', 'day'].includes(v.level) ? ' top' : '');
+  const row = (k, val) => `<span>${k}</span><b>${val}</b>`;
+  $('#winbreak').innerHTML = row(`${NAME[S.diff]} base`, sc.base.toLocaleString()) +
+    row(`Speed (${fmt(S.t)} vs ${fmt(sc.par)} par)`, sc.speed ? '+' + sc.speed.toLocaleString() : '0') +
+    (S.mis ? row(`${S.mis} mistake${S.mis === 1 ? '' : 's'}`, '−' + sc.mistakes.toLocaleString()) : '') +
+    (S.hints ? row(`${S.hints} hint${S.hints === 1 ? '' : 's'}`, '−' + sc.help.toLocaleString()) : '');
+  $('#winmsg').textContent = '';
+  $('#winlvl').textContent = NAME[S.diff];
+}
+
 function after(popAt) {
   if (S.val.every((v, i) => v === S.sol[i])) {
     S.done = true;
-    $('#winmsg').textContent = `${NAME[S.diff]} in ${fmt(S.t)} · ${S.mis} mistake${S.mis === 1 ? '' : 's'} · ${S.hints} hint${S.hints === 1 ? '' : 's'}`;
-    $('#winlvl').textContent = NAME[S.diff];
+    showWin();
     setTimeout(() => $('#win').classList.add('open'), 450);
   }
   render(popAt); save();
@@ -759,7 +832,7 @@ $('#undo').onclick = undo;
 $('#erase').onclick = erase;
 $('#hint').onclick = hint;
 $('#notes').onclick = () => { if (!S) return; S.noteMode = !S.noteMode; render(); save(); };
-$('#newb').onclick = () => $('#menu').classList.add('open');
+$('#newb').onclick = () => { $('#bests').textContent = bestsLine(); $('#menu').classList.add('open'); };
 $('#close').onclick = () => $('#menu').classList.remove('open');
 const themeUI = () => {
   const dark = document.documentElement.classList.contains('dark');
@@ -777,7 +850,7 @@ $('#wclose').onclick = () => $('#win').classList.remove('open');
 $('#restart').onclick = () => {
   if (!S || busy) return;
   closeHint();
-  Object.assign(S, {val: S.puz.slice(), notes: Array(81).fill(0), hist: [], t: 0, mis: 0, hints: 0, done: false});
+  Object.assign(S, {val: S.puz.slice(), notes: Array(81).fill(0), hist: [], t: 0, mis: 0, hints: 0, done: false, scored: false, restarted: true});
   $('#menu').classList.remove('open'); render(); save();
 };
 document.querySelectorAll('[data-d]').forEach(b => b.onclick = () => newGame(b.dataset.d === 'same' ? S.diff : b.dataset.d));
